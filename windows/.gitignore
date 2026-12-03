@@ -1,0 +1,15 @@
+.env
+luma-error.log
+.venv/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+.qa/
+data/webview/
+data/vosk/
+data/modelos/
+user/
+
+dist-exe/
+

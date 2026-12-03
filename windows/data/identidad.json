@@ -1,0 +1,8 @@
+{
+  "mascota": "luna",
+  "nombre": "Luna",
+  "microfono": "",
+  "microfonoNombre": "",
+  "sensibilidad": "media",
+  "nota": "Este archivo guarda la mascota elegida. Cada mascota tiene un nombre fijo, y ese nombre es la palabra que enciende el micrófono."
+}

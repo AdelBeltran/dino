@@ -1,0 +1,15 @@
+fastapi>=0.115
+uvicorn>=0.32
+google-genai>=1.30
+python-multipart>=0.0.9
+pywebview>=5.4
+pythonnet>=3.0
+vosk>=0.3.45
+ddgs>=9.0
+pystray>=0.19
+pillow>=10.0
+numpy>=1.26
+websockets>=13
+onnxruntime>=1.17
+pypdf>=4.0
+soundcard>=0.4.4

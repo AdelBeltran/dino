@@ -1,0 +1,23 @@
+fastapi>=0.115
+uvicorn>=0.32
+google-genai>=1.30
+python-multipart>=0.0.9
+pywebview>=5.4
+piper-tts>=1.8.0
+# 0.3.45 no publica wheel para macOS; 0.3.44 es universal2 (Apple Silicon e Intel).
+vosk==0.3.44
+ddgs>=9.0
+pystray>=0.19
+pillow>=10.0
+numpy>=1.26
+onnxruntime>=1.20
+pypdf>=4.0
+soundcard>=0.4.4
+psutil>=5.9
+websockets>=13.0
+pyobjc-core>=10.0
+pyobjc-framework-Cocoa>=10.0
+pyobjc-framework-WebKit>=10.0
+pyobjc-framework-Quartz>=10.0
+pyobjc-framework-ApplicationServices>=10.0
+pyobjc-framework-AVFoundation>=10.0

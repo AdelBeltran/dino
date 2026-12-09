@@ -555,6 +555,41 @@ export const STR = {
     sseFail: "El servidor no abrió el canal.",
     callModelFast: "Gemini 3.8 Live · rápido",
     callModelThink: "Gemini 3.8 Live · piensa más",
+    anthropicKey: "Clave de Claude",
+    anthropicBrand: "Claude",
+    intelNeedAnthropic: "Falta la clave de Claude.",
+    intelNeedServer: "Falta la dirección de tu servidor.",
+    serverTab: "Tu servidor",
+    serverBrand: "Servidor",
+    serverUrl: "Dirección del servidor",
+    serverUrlHint: "http://192.168.1.10:11434",
+    serverKey: "Clave (opcional)",
+    serverKind: "Tipo de servidor",
+    serverModel: "Modelo",
+    serverModelHint: "Escribe el nombre del modelo",
+    serverDetect: "Detectar modelos",
+    serverDetecting: "Buscando modelos…",
+    serverFound: "Encontré {n} modelos.",
+    serverName: "Nombre para mostrar (opcional)",
+    serverNote: "Conecta tu propio servidor: LM Studio, Ollama, vLLM, llama.cpp, OpenRouter o un gateway compatible con OpenAI o Anthropic.",
+    catLang: "Idioma",
+    catAll: "Todos",
+    catAllVoices: "Todas",
+    catBoth: "Mixta",
+    catPreview: "Escuchar",
+    catPreviewing: "Sonando…",
+    catPreviewText: "Hola, soy {name}. Así sonaré cuando te hable.",
+    catPreviewFail: "No pude reproducir la muestra.",
+    catUse: "Usar",
+    catEmpty: "No hay opciones con ese filtro.",
+    catLangs: "Idiomas: {list}",
+    catSize: "Tamaño",
+    catSizeAll: "Todos los tamaños",
+    catSizeSmall: "Pequeños (hasta 3 GB)",
+    catSizeMid: "Medianos (3 a 8 GB)",
+    catSizeBig: "Grandes (más de 8 GB)",
+    speakNoteCatalog: "Elige la voz que lee las respuestas por idioma y tipo de voz. Se descarga en este PC. Para las llamadas también hace falta el oído.",
+    earNoteCatalog: "Elige el oído según el idioma en que hablas. Se descarga en este PC. Para usar Local también hacen falta el modelo de texto y la voz que lee.",
   },
   en: {
     eyebrow: "lives on this PC",
@@ -1094,6 +1129,41 @@ export const STR = {
     sseFail: "The server did not open the channel.",
     callModelFast: "Gemini 3.8 Live · fast",
     callModelThink: "Gemini 3.8 Live · thinks more",
+    anthropicKey: "Claude key",
+    anthropicBrand: "Claude",
+    intelNeedAnthropic: "The Claude key is missing.",
+    intelNeedServer: "Your server address is missing.",
+    serverTab: "Your server",
+    serverBrand: "Server",
+    serverUrl: "Server address",
+    serverUrlHint: "http://192.168.1.10:11434",
+    serverKey: "Key (optional)",
+    serverKind: "Server type",
+    serverModel: "Model",
+    serverModelHint: "Type the model name",
+    serverDetect: "Detect models",
+    serverDetecting: "Looking for models…",
+    serverFound: "Found {n} models.",
+    serverName: "Display name (optional)",
+    serverNote: "Connect your own server: LM Studio, Ollama, vLLM, llama.cpp, OpenRouter, or a gateway compatible with OpenAI or Anthropic.",
+    catLang: "Language",
+    catAll: "All",
+    catAllVoices: "All",
+    catBoth: "Mixed",
+    catPreview: "Listen",
+    catPreviewing: "Playing…",
+    catPreviewText: "Hi, I'm {name}. This is how I'll sound when I talk to you.",
+    catPreviewFail: "I couldn't play the sample.",
+    catUse: "Use",
+    catEmpty: "Nothing matches that filter.",
+    catLangs: "Languages: {list}",
+    catSize: "Size",
+    catSizeAll: "All sizes",
+    catSizeSmall: "Small (up to 3 GB)",
+    catSizeMid: "Medium (3 to 8 GB)",
+    catSizeBig: "Large (over 8 GB)",
+    speakNoteCatalog: "Choose the voice that reads the answers by language and voice type. It downloads onto this PC. Calls also need the ear.",
+    earNoteCatalog: "Choose the ear for the language you speak. It downloads onto this PC. Local also needs the text model and the voice that reads.",
   },
   hi: {
     eyebrow: "इस पीसी पर रहता है",
@@ -1633,6 +1703,41 @@ export const STR = {
     sseFail: "सर्वर ने चैनल नहीं खोला।",
     callModelFast: "Gemini 3.8 Live · तेज़",
     callModelThink: "Gemini 3.8 Live · ज़्यादा सोचता है",
+    anthropicKey: "Claude की चाबी",
+    anthropicBrand: "Claude",
+    intelNeedAnthropic: "Claude की चाबी नहीं है।",
+    intelNeedServer: "आपके सर्वर का पता नहीं है।",
+    serverTab: "आपका सर्वर",
+    serverBrand: "सर्वर",
+    serverUrl: "सर्वर का पता",
+    serverUrlHint: "http://192.168.1.10:11434",
+    serverKey: "चाबी (वैकल्पिक)",
+    serverKind: "सर्वर का प्रकार",
+    serverModel: "मॉडल",
+    serverModelHint: "मॉडल का नाम लिखें",
+    serverDetect: "मॉडल खोजें",
+    serverDetecting: "मॉडल खोजे जा रहे हैं…",
+    serverFound: "{n} मॉडल मिले।",
+    serverName: "दिखाने का नाम (वैकल्पिक)",
+    serverNote: "अपना सर्वर जोड़ें: LM Studio, Ollama, vLLM, llama.cpp, OpenRouter या OpenAI/Anthropic के अनुकूल कोई गेटवे।",
+    catLang: "भाषा",
+    catAll: "सभी",
+    catAllVoices: "सभी",
+    catBoth: "मिश्रित",
+    catPreview: "सुनें",
+    catPreviewing: "चल रहा है…",
+    catPreviewText: "नमस्ते, मैं {name} हूँ। मैं आपसे ऐसे बात करूँगा।",
+    catPreviewFail: "नमूना नहीं चल सका।",
+    catUse: "चुनें",
+    catEmpty: "इस फ़िल्टर से कुछ नहीं मिला।",
+    catLangs: "भाषाएँ: {list}",
+    catSize: "आकार",
+    catSizeAll: "सभी आकार",
+    catSizeSmall: "छोटे (3 GB तक)",
+    catSizeMid: "मध्यम (3 से 8 GB)",
+    catSizeBig: "बड़े (8 GB से ज़्यादा)",
+    speakNoteCatalog: "भाषा और आवाज़ के प्रकार से जवाब पढ़ने वाली आवाज़ चुनें। यह इसी PC पर डाउनलोड होती है। कॉल के लिए कान भी चाहिए।",
+    earNoteCatalog: "आप जिस भाषा में बोलते हैं उसके लिए कान चुनें। यह इसी PC पर डाउनलोड होता है। लोकल के लिए टेक्स्ट मॉडल और पढ़ने वाली आवाज़ भी चाहिए।",
   },
 } as const;
 
@@ -1744,3 +1849,87 @@ export function mascotTagline(lang: Lang, id: string) {
   if (id === "atlas") return STR[lang].tagAtlas;
   return STR[lang].tagDino;
 }
+
+// ---------------------------------------------------------------- sistema operativo
+
+export type OsId = "windows" | "mac" | "linux";
+
+export function asOs(value: unknown): OsId {
+  return value === "mac" || value === "linux" ? value : "windows";
+}
+
+/** Suposición inicial (antes de /api/health) a partir del navegador. */
+export function guessOs(): OsId {
+  const text = typeof navigator === "undefined" ? "" : `${navigator.platform || ""} ${navigator.userAgent || ""}`;
+  if (/Mac|iPhone|iPad/i.test(text)) return "mac";
+  if (/Linux|X11|CrOS/i.test(text) && !/Android/i.test(text)) return "linux";
+  return "windows";
+}
+
+let osNow: OsId = guessOs();
+
+export function currentOs(): OsId {
+  return osNow;
+}
+
+export function osName(os: OsId = osNow) {
+  return os === "mac" ? "macOS" : os === "linux" ? "Linux" : "Windows";
+}
+
+/** Nombre de la consola donde corren los comandos del asistente. */
+export function shellName(os: OsId = osNow) {
+  return os === "windows" ? "PowerShell" : "Terminal";
+}
+
+const OS_OVERRIDES: Record<Exclude<OsId, "windows">, Record<Lang, Record<string, string>>> = {
+  mac: {
+    es: { suggPcText: "Dime mi usuario de macOS, la fecha de hoy y el espacio libre del disco principal." },
+    en: { suggPcText: "Tell me my macOS user, today's date, and the free space on the main disk." },
+    hi: { suggPcText: "मेरा macOS उपयोगकर्ता, आज की तारीख और मुख्य डिस्क की खाली जगह बताओ।" },
+  },
+  linux: {
+    es: { suggPcText: "Dime mi usuario de Linux, la fecha de hoy y el espacio libre del disco principal." },
+    en: { suggPcText: "Tell me my Linux user, today's date, and the free space on the main disk." },
+    hi: { suggPcText: "मेरा Linux उपयोगकर्ता, आज की तारीख और मुख्य डिस्क की खाली जगह बताओ।" },
+  },
+};
+
+/** Textos que nombran el sistema; los de actualizaciones (instaladores) no se tocan. */
+const OS_KEYS = ["defaultMic", "defaultCam", "engineStepRuntime", "engineInstalling", "engineFailRuntime", "tasksAlertNote", "suggPcText"];
+
+/** Cambia "Windows"/"PowerShell" por el sistema real. En Windows devuelve el texto original. */
+export function osText(text: string, os: OsId = osNow) {
+  if (os === "windows") return text;
+  const name = osName(os);
+  return text.replace(/विंडोज़/g, name).replace(/Windows/g, name).replace(/PowerShell/g, shellName(os));
+}
+
+/** Copia de un bloque de textos con el sistema real aplicado a cada cadena. */
+export function osCopy<T extends Record<string, unknown>>(copy: T, os: OsId = osNow): T {
+  if (os === "windows") return copy;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(copy)) out[key] = typeof value === "string" ? osText(value, os) : value;
+  return out as T;
+}
+
+const STR_ORIGINAL: Record<Lang, Record<string, string>> = {
+  es: { ...(STR.es as Record<string, string>) },
+  en: { ...(STR.en as Record<string, string>) },
+  hi: { ...(STR.hi as Record<string, string>) },
+};
+
+/** Aplica el sistema operativo a los textos compartidos (STR). Se llama al conocer /api/health. */
+export function applyOs(value: unknown) {
+  const os = asOs(value);
+  osNow = os;
+  for (const lang of ["es", "en", "hi"] as Lang[]) {
+    const target = STR[lang] as unknown as Record<string, string>;
+    for (const key of OS_KEYS) {
+      const original = STR_ORIGINAL[lang][key];
+      if (typeof original !== "string") continue;
+      target[key] = os === "windows" ? original : OS_OVERRIDES[os][lang][key] ?? osText(original, os);
+    }
+  }
+}
+
+applyOs(osNow);

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Permisos de la ventana principal y la isla (servidas por el backend local).",
+  "description": "Permisos de la ventana principal y la isla servidas por el backend local (127.0.0.1).",
   "windows": ["main", "isla"],
   "remote": { "urls": ["http://127.0.0.1:*", "http://localhost:*"] },
   "permissions": [
@@ -13,6 +13,7 @@
     "core:window:allow-hide",
     "core:window:allow-set-focus",
     "dialog:default",
-    "opener:default"
+    "opener:default",
+    "desktop-api"
   ]
 }

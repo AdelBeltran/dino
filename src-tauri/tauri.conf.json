@@ -14,7 +14,7 @@
     "windows": [],
     "security": {
       "csp": null,
-      "capabilities": ["main"]
+      "capabilities": ["main", "local"]
     }
   },
   "bundle": {

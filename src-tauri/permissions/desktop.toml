@@ -1,0 +1,23 @@
+"$schema" = "../gen/schemas/desktop-schema.json"
+
+[[permission]]
+identifier = "desktop-api"
+description = "Puente de escritorio (antes js_api de pywebview): ventana principal e isla."
+commands.allow = [
+  "estado",
+  "nivel",
+  "calmar",
+  "elegir_archivos",
+  "abrir",
+  "ultimo",
+  "forma",
+  "agarrar",
+  "arrastrar",
+  "soltar",
+  "cancelar",
+  "silenciar",
+  "llamar",
+  "panel",
+  "archivo",
+  "alterado",
+]

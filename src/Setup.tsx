@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MASCOTS, asMascot, nameOf, type MascotId } from "./mascots";
-import { asLang, mascotTagline, type Lang } from "./i18n";
+import { asLang, mascotTagline, osCopy, type Lang } from "./i18n";
+import { LocalCatalog, asPiece, emptyPiece, sizeBucket, sizeOptions, type CatalogAction, type LocalPiece, type SizeBucket } from "./LocalCatalog";
 import { Mascot } from "./Mascot";
 import { termsText } from "./terms";
 
@@ -25,13 +26,13 @@ const COPY = {
     routeNote: "Elige dónde va a pensar el asistente. En la nube es lo más fácil. En este PC no hace falta una clave.",
     routeCloud: "En la nube",
     routeReco: "Recomendado",
-    routeCloudTitle: "Gemini o ChatGPT",
+    routeCloudTitle: "Gemini, ChatGPT o Claude",
     routeCloudNote: "El asistente piensa en internet. Solo pegas una clave API y empiezas.",
     routeLocal: "En este PC",
     routeLocalTitle: "Qwen",
     routeLocalNote: "El asistente piensa aquí mismo, con un modelo descargado en este PC.",
-    providerTitle: "¿Gemini o ChatGPT?",
-    providerNote: "Elige uno. En el siguiente paso te pedimos su clave.",
+    providerTitle: "¿Qué inteligencia usarás?",
+    providerNote: "Elige una: Gemini, ChatGPT, Claude o tu propio servidor. En el siguiente paso te pedimos su clave.",
     keysTitle: "Tu clave",
     keysNote: "Pégala aquí. La comprobamos antes de seguir.",
     gemini: "Gemini",
@@ -40,6 +41,21 @@ const COPY = {
     callModel: "Modelo de llamada",
     keyGemini: "Clave API de Gemini",
     keyOpenai: "Clave API de ChatGPT",
+    anthropic: "Claude",
+    keyAnthropic: "Clave API de Claude",
+    server: "Tu servidor",
+    serverSub: "OpenAI, Ollama o Anthropic",
+    serverUrl: "Dirección del servidor",
+    serverKey: "Clave (opcional)",
+    serverKind: "Tipo de servidor",
+    serverModel: "Modelo",
+    serverModelHint: "Escribe el nombre del modelo",
+    serverDetect: "Detectar modelos",
+    serverDetecting: "Buscando modelos…",
+    serverFound: "Encontré {n} modelos.",
+    serverName: "Nombre para mostrar (opcional)",
+    serverNeed: "Escribe la dirección de tu servidor.",
+    catSize: "Tamaño",
     cloudPros: ["No descarga nada", "Respuestas más rápidas y precisas", "Necesita internet y una clave API"],
     localPros: ["No necesita clave API", "Funciona sin internet al terminar", "Descarga de 3.8 GB y 8 GB de RAM"],
     routePick: "Elegir",
@@ -132,13 +148,13 @@ const COPY = {
     routeNote: "Choose where the assistant thinks. The cloud is the easier start. On this PC you do not need a key.",
     routeCloud: "In the cloud",
     routeReco: "Recommended",
-    routeCloudTitle: "Gemini or ChatGPT",
+    routeCloudTitle: "Gemini, ChatGPT, or Claude",
     routeCloudNote: "The assistant thinks on the internet. Paste an API key and start.",
     routeLocal: "On this PC",
     routeLocalTitle: "Qwen",
     routeLocalNote: "The assistant thinks right here, with a model downloaded to this PC.",
-    providerTitle: "Gemini or ChatGPT?",
-    providerNote: "Pick one. On the next step we ask for its key.",
+    providerTitle: "Which AI will you use?",
+    providerNote: "Pick one: Gemini, ChatGPT, Claude, or your own server. On the next step we ask for its key.",
     keysTitle: "Your key",
     keysNote: "Paste it here. We check it before continuing.",
     gemini: "Gemini",
@@ -147,6 +163,21 @@ const COPY = {
     callModel: "Call model",
     keyGemini: "Gemini API key",
     keyOpenai: "ChatGPT API key",
+    anthropic: "Claude",
+    keyAnthropic: "Claude API key",
+    server: "Your server",
+    serverSub: "OpenAI, Ollama, or Anthropic",
+    serverUrl: "Server address",
+    serverKey: "Key (optional)",
+    serverKind: "Server type",
+    serverModel: "Model",
+    serverModelHint: "Type the model name",
+    serverDetect: "Detect models",
+    serverDetecting: "Looking for models…",
+    serverFound: "Found {n} models.",
+    serverName: "Display name (optional)",
+    serverNeed: "Type your server address.",
+    catSize: "Size",
     cloudPros: ["Nothing to download", "Faster, more accurate answers", "Needs internet and an API key"],
     localPros: ["No API key needed", "Works offline once downloaded", "3.8 GB download and 8 GB of RAM"],
     routePick: "Choose",
@@ -239,13 +270,13 @@ const COPY = {
     routeNote: "चुनें कि सहायक कहाँ सोचे। क्लाउड आसान है। इस PC पर कुंजी की ज़रूरत नहीं।",
     routeCloud: "क्लाउड में",
     routeReco: "अनुशंसित",
-    routeCloudTitle: "Gemini या ChatGPT",
+    routeCloudTitle: "Gemini, ChatGPT या Claude",
     routeCloudNote: "सहायक इंटरनेट पर सोचता है। बस API कुंजी चिपकाएँ और शुरू करें।",
     routeLocal: "इस PC पर",
     routeLocalTitle: "Qwen",
     routeLocalNote: "सहायक यहीं सोचता है, इस PC पर डाउनलोड किए मॉडल से।",
-    providerTitle: "Gemini या ChatGPT?",
-    providerNote: "एक चुनें। अगले चरण में उसकी कुंजी माँगेंगे।",
+    providerTitle: "आप कौन-सी AI इस्तेमाल करेंगे?",
+    providerNote: "एक चुनें: Gemini, ChatGPT, Claude या अपना सर्वर। अगले चरण में उसकी कुंजी माँगेंगे।",
     keysTitle: "आपकी कुंजी",
     keysNote: "यहाँ चिपकाएँ। आगे बढ़ने से पहले हम जाँचेंगे।",
     gemini: "Gemini",
@@ -254,6 +285,21 @@ const COPY = {
     callModel: "कॉल मॉडल",
     keyGemini: "Gemini API कुंजी",
     keyOpenai: "ChatGPT API कुंजी",
+    anthropic: "Claude",
+    keyAnthropic: "Claude API कुंजी",
+    server: "आपका सर्वर",
+    serverSub: "OpenAI, Ollama या Anthropic",
+    serverUrl: "सर्वर का पता",
+    serverKey: "कुंजी (वैकल्पिक)",
+    serverKind: "सर्वर का प्रकार",
+    serverModel: "मॉडल",
+    serverModelHint: "मॉडल का नाम लिखें",
+    serverDetect: "मॉडल खोजें",
+    serverDetecting: "मॉडल खोजे जा रहे हैं…",
+    serverFound: "{n} मॉडल मिले।",
+    serverName: "दिखाने का नाम (वैकल्पिक)",
+    serverNeed: "अपने सर्वर का पता लिखें।",
+    catSize: "आकार",
     cloudPros: ["कुछ डाउनलोड नहीं", "तेज़ और सटीक जवाब", "इंटरनेट और API कुंजी चाहिए"],
     localPros: ["API कुंजी नहीं चाहिए", "डाउनलोड के बाद बिना इंटरनेट चलता है", "3.8 GB डाउनलोड और 8 GB RAM"],
     routePick: "चुनें",
@@ -392,6 +438,51 @@ function ChatGptLogo() {
       />
     </svg>
   );
+}
+
+function ClaudeLogo() {
+  return (
+    <svg className="setup-logo claude" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#D97757"
+        d="M12 1.6c.5 0 .9.4.9.9v6.3l3.9-5c.3-.4.9-.5 1.3-.2.4.3.5.9.2 1.3l-3.9 5 6-2.1c.5-.2 1 .1 1.2.6.2.5-.1 1-.6 1.2l-6 2.1 6.1 1.6c.5.1.8.6.7 1.1-.1.5-.6.8-1.1.7l-6.1-1.6 3.6 5.2c.3.4.2 1-.2 1.3-.4.3-1 .2-1.3-.2l-3.6-5.2-.2 6.3c0 .5-.4.9-.9.9s-.9-.4-.9-.9l.2-6.3-4 4.9c-.3.4-.9.5-1.3.1-.4-.3-.5-.9-.1-1.3l4-4.9-6.1 1.9c-.5.2-1-.1-1.2-.6-.2-.5.1-1 .6-1.2l6.1-1.9-6-1.8c-.5-.1-.8-.7-.6-1.2.1-.5.7-.8 1.2-.6l6 1.8-3.8-5.1c-.3-.4-.2-1 .2-1.3.4-.3 1-.2 1.3.2l3.8 5.1V2.5c0-.5.4-.9.9-.9Z"
+      />
+    </svg>
+  );
+}
+
+function ServerLogo() {
+  return (
+    <svg className="setup-logo server" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.5" y="3.8" width="17" height="6.6" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="3.5" y="13.6" width="17" height="6.6" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="7.2" cy="7.1" r="1" fill="currentColor" />
+      <circle cx="7.2" cy="16.9" r="1" fill="currentColor" />
+      <path d="M11 7.1h6M11 16.9h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+type CloudPick = "gemini" | "openai" | "anthropic" | "servidor";
+
+const ANTHROPIC_MODELS = [
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2" },
+];
+const SERVER_KINDS = [
+  { id: "openai", label: "Compatible con OpenAI" },
+  { id: "ollama", label: "Ollama" },
+  { id: "anthropic", label: "Compatible con Anthropic" },
+];
+
+function choiceList(value: unknown, fallback: { id: string; label: string }[]) {
+  if (!Array.isArray(value)) return fallback;
+  const next = value
+    .filter((item): item is { id: string; nombre: string } => Boolean(item) && typeof item.id === "string" && typeof item.nombre === "string")
+    .map((item) => ({ id: item.id, label: item.nombre }));
+  return next.length ? next : fallback;
 }
 
 function fill(template: string, vars: Record<string, string>) {
@@ -540,14 +631,7 @@ type LocalRow = {
   detalle: string;
 };
 
-type EarRow = {
-  estado: string;
-  instalado: boolean;
-  bytes: number;
-  recibidos: number;
-  porcentaje: number;
-  orden: string;
-};
+type EarRow = LocalPiece;
 
 function modelSize(bytes: number) {
   if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
@@ -579,15 +663,8 @@ function asRows(data: { modelos?: Partial<LocalRow>[] }): LocalRow[] {
   }));
 }
 
-function asEar(data: Partial<EarRow>): EarRow {
-  return {
-    estado: String(data.estado || "idle"),
-    instalado: Boolean(data.instalado),
-    bytes: Number(data.bytes || 0),
-    recibidos: Number(data.recibidos || 0),
-    porcentaje: Number(data.porcentaje || 0),
-    orden: String(data.orden || ""),
-  };
+function asEar(data: Partial<EarRow> | Record<string, unknown>): EarRow {
+  return asPiece(data as Record<string, unknown>);
 }
 
 export function Setup({ onDone }: { onDone: () => void }) {
@@ -598,12 +675,25 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const [openai, setOpenai] = useState("");
   const [openaiModel, setOpenaiModel] = useState("gpt-5.6-luna");
   const [openaiCallModel, setOpenaiCallModel] = useState("gpt-realtime-2.1");
-  const [activa, setActiva] = useState<"gemini" | "openai">("gemini");
+  const [activa, setActiva] = useState<CloudPick>("gemini");
+  const [anthropic, setAnthropic] = useState("");
+  const [anthropicModel, setAnthropicModel] = useState("claude-opus-5-5");
+  const [anthropicModels, setAnthropicModels] = useState(ANTHROPIC_MODELS);
+  const [serverUrl, setServerUrl] = useState("");
+  const [serverKey, setServerKey] = useState("");
+  const [serverKind, setServerKind] = useState("openai");
+  const [serverKinds, setServerKinds] = useState(SERVER_KINDS);
+  const [serverModel, setServerModel] = useState("");
+  const [serverModels, setServerModels] = useState<string[]>([]);
+  const [serverName, setServerName] = useState("");
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverMsg, setServerMsg] = useState("");
+  const [sizeFilter, setSizeFilter] = useState<SizeBucket>("");
   const [picked, setPicked] = useState(false);
   const [route, setRoute] = useState<Route>("");
   const [models, setModels] = useState<LocalRow[]>([]);
-  const [voice, setVoice] = useState<EarRow>({ estado: "idle", instalado: false, bytes: 0, recibidos: 0, porcentaje: 0, orden: "" });
-  const [ear, setEar] = useState<EarRow>({ estado: "idle", instalado: false, bytes: 0, recibidos: 0, porcentaje: 0, orden: "" });
+  const [voice, setVoice] = useState<EarRow>(emptyPiece());
+  const [ear, setEar] = useState<EarRow>(emptyPiece());
   const [reqPassed, setReqPassed] = useState<Record<string, boolean>>({});
   const [reqNote, setReqNote] = useState<Record<string, string>>({});
   const [showKeys, setShowKeys] = useState(false);
@@ -643,7 +733,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
   })();
   const registroValido = registroEstado.nombreOk && registroEstado.telefonoOk && registroEstado.correoOk;
 
-  const t = COPY[lang];
+  const t = osCopy(COPY[lang]);
   const registroHints = [
     !registroEstado.nombreOk ? t.regNeedName : "",
     !registroEstado.telefonoOk ? t.regNeedPhone : "",
@@ -876,16 +966,42 @@ export function Setup({ onDone }: { onDone: () => void }) {
       .catch(() => undefined);
     fetch("/api/claves")
       .then((response) => response.json())
-      .then((data: { gemini?: string; openai?: string; activa?: string; modeloOpenai?: string; modeloLlamadaOpenai?: string }) => {
+      .then((data: {
+        gemini?: string;
+        openai?: string;
+        activa?: string;
+        modeloOpenai?: string;
+        modeloLlamadaOpenai?: string;
+        anthropic?: string;
+        modeloAnthropic?: string;
+        servidorUrl?: string;
+        servidorClave?: string;
+        servidorModelo?: string;
+        servidorTipo?: string;
+        servidorNombre?: string;
+        opciones?: { anthropic?: unknown; servidorTipos?: unknown };
+      }) => {
         if (cancel) return;
         setGemini(data.gemini || "");
         setOpenai(data.openai || "");
+        setAnthropic(data.anthropic || "");
+        if (data.modeloAnthropic) setAnthropicModel(data.modeloAnthropic);
+        setAnthropicModels((current) => choiceList(data.opciones?.anthropic, current));
+        setServerKinds((current) => choiceList(data.opciones?.servidorTipos, current));
+        setServerUrl(data.servidorUrl || "");
+        setServerKey(data.servidorClave || "");
+        setServerModel(data.servidorModelo || "");
+        if (data.servidorTipo) setServerKind(data.servidorTipo);
+        setServerName(data.servidorNombre || "");
         if (OPENAI_CHAT_MODELS.some((item) => item.id === data.modeloOpenai)) setOpenaiModel(data.modeloOpenai || "gpt-5.6-luna");
         if (OPENAI_CALL_MODELS.some((item) => item.id === data.modeloLlamadaOpenai)) setOpenaiCallModel(data.modeloLlamadaOpenai || "gpt-realtime-2.1");
         if (data.activa === "local") setRoute("local");
-        else if (data.activa === "openai" || data.activa === "gemini" || data.gemini || data.openai) {
+        else if (
+          data.activa === "openai" || data.activa === "gemini" || data.activa === "anthropic" || data.activa === "servidor"
+          || data.gemini || data.openai || data.anthropic || data.servidorUrl
+        ) {
           setRoute("nube");
-          setActiva(data.activa === "openai" ? "openai" : "gemini");
+          setActiva(data.activa === "openai" || data.activa === "anthropic" || data.activa === "servidor" ? data.activa : "gemini");
           setPicked(true);
         }
       })
@@ -1017,13 +1133,28 @@ export function Setup({ onDone }: { onDone: () => void }) {
           body: JSON.stringify({
             gemini,
             openai,
+            anthropic: activa === "anthropic" ? anthropic : "",
             activa,
             modeloOpenai: activa === "openai" ? openaiModel : "",
             modeloLlamadaOpenai: activa === "openai" ? openaiCallModel : "",
+            modeloAnthropic: activa === "anthropic" ? anthropicModel : "",
+            ...(activa === "servidor"
+              ? {
+                  servidorUrl: serverUrl.trim(),
+                  servidorClave: serverKey.trim(),
+                  servidorTipo: serverKind,
+                  servidorModelo: serverModel.trim(),
+                  servidorNombre: serverName.trim(),
+                }
+              : {}),
           }),
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(String(data.detail || t.checkFail));
+        if (activa === "servidor" && Array.isArray(data.modelos)) {
+          setServerModels(data.modelos.filter((item: unknown): item is string => typeof item === "string"));
+          if (typeof data.servidorModelo === "string") setServerModel(data.servidorModelo);
+        }
         setKeysOk(true);
         setKeysMsg(t.keysOk);
         go("microfono");
@@ -1190,6 +1321,23 @@ export function Setup({ onDone }: { onDone: () => void }) {
     if (rows.length) setModels(rows);
   };
 
+  const pieceAction = async (kind: "voz" | "oido", action: CatalogAction, id: string) => {
+    setError("");
+    try {
+      const response = await fetch(`/api/local/${kind}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(String((data as { detail?: string }).detail || t.localFail));
+      if (kind === "voz") setVoice(asEar(data));
+      else setEar(asEar(data));
+    } catch (exc) {
+      setError(exc instanceof Error && exc.message !== "no-requisitos" ? exc.message : t.localFail);
+    }
+  };
+
   const checkModel = async (id: string, nombre: string) => {
     setError("");
     const response = await fetch("/api/local/requisitos", {
@@ -1216,7 +1364,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
     step === "mascota" ||
     (step === "ruta" && (route === "nube" || route === "local")) ||
     (step === "proveedor" && picked) ||
-    (step === "claves" && Boolean((activa === "openai" ? openai : gemini).trim())) ||
+    (step === "claves" && Boolean((activa === "openai" ? openai : activa === "anthropic" ? anthropic : activa === "servidor" ? serverUrl : gemini).trim())) ||
     (step === "local" && localReady) ||
     (step === "microfono" && (micState === "ok" || micState === "none" || micState === "empty" || micState === "denied")) ||
     (step === "camara" && (camState === "ok" || camState === "none" || camState === "empty" || camState === "denied")) ||
@@ -1336,6 +1484,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
                       <span className="setup-pills">
                         <i>Gemini</i>
                         <i>ChatGPT</i>
+                        <i>Claude</i>
                       </span>
                       <span className="setup-path-pick">{route === "nube" ? t.routePicked : t.routePick}<RadioMark /></span>
                     </span>
@@ -1404,6 +1553,36 @@ export function Setup({ onDone }: { onDone: () => void }) {
                       <p>OpenAI</p>
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    className={`setup-brand-pick claude${picked && activa === "anthropic" ? " on" : ""}`}
+                    onClick={() => {
+                      setActiva("anthropic");
+                      setPicked(true);
+                      setKeysOk(false);
+                    }}
+                  >
+                    <ClaudeLogo />
+                    <span>
+                      <strong>{t.anthropic}</strong>
+                      <p>Anthropic</p>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`setup-brand-pick server${picked && activa === "servidor" ? " on" : ""}`}
+                    onClick={() => {
+                      setActiva("servidor");
+                      setPicked(true);
+                      setKeysOk(false);
+                    }}
+                  >
+                    <ServerLogo />
+                    <span>
+                      <strong>{t.server}</strong>
+                      <p>{t.serverSub}</p>
+                    </span>
+                  </button>
                 </div>
               </>
             ) : null}
@@ -1412,19 +1591,129 @@ export function Setup({ onDone }: { onDone: () => void }) {
               <>
                 <h1>{t.keysTitle}</h1>
                 <p className="setup-note">{t.keysNote}</p>
-                <div className={`setup-chosen${activa === "openai" ? " chatgpt" : " gemini"}`}>
-                  {activa === "openai" ? <ChatGptLogo /> : <GeminiLogo />}
-                  <strong>{activa === "openai" ? t.openai : t.gemini}</strong>
+                <div className={`setup-chosen ${activa === "openai" ? "chatgpt" : activa === "anthropic" ? "claude" : activa === "servidor" ? "server" : "gemini"}`}>
+                  {activa === "openai" ? <ChatGptLogo /> : activa === "anthropic" ? <ClaudeLogo /> : activa === "servidor" ? <ServerLogo /> : <GeminiLogo />}
+                  <strong>{activa === "openai" ? t.openai : activa === "anthropic" ? t.anthropic : activa === "servidor" ? t.server : t.gemini}</strong>
                 </div>
+                {activa === "servidor" ? (
+                  <div className="setup-keys">
+                    <label>
+                      <span>{t.serverUrl}</span>
+                      <input
+                        type="text"
+                        value={serverUrl}
+                        placeholder="http://192.168.1.10:11434"
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={(event) => {
+                          setServerUrl(event.target.value);
+                          setServerModels([]);
+                          setKeysOk(false);
+                        }}
+                      />
+                    </label>
+                    <SetupSelect
+                      id="setup-server-kind"
+                      label={t.serverKind}
+                      value={serverKind}
+                      options={serverKinds}
+                      onChange={(next) => {
+                        setServerKind(next);
+                        setServerModels([]);
+                        setKeysOk(false);
+                      }}
+                    />
+                    <label>
+                      <span>{t.serverKey}</span>
+                      <input
+                        type={showKeys ? "text" : "password"}
+                        value={serverKey}
+                        autoComplete="off"
+                        onChange={(event) => {
+                          setServerKey(event.target.value);
+                          setKeysOk(false);
+                        }}
+                      />
+                    </label>
+                    <button type="button" className="setup-link" onClick={() => setShowKeys((value) => !value)}>
+                      {showKeys ? t.hide : t.show}
+                    </button>
+                    {serverModels.length ? (
+                      <SetupSelect
+                        id="setup-server-model"
+                        label={t.serverModel}
+                        value={serverModel}
+                        options={(serverModels.includes(serverModel) || !serverModel ? serverModels : [serverModel, ...serverModels]).map((item) => ({ id: item, label: item }))}
+                        onChange={setServerModel}
+                      />
+                    ) : (
+                      <label>
+                        <span>{t.serverModel}</span>
+                        <input
+                          type="text"
+                          value={serverModel}
+                          placeholder={t.serverModelHint}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onChange={(event) => setServerModel(event.target.value)}
+                        />
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="setup-mini"
+                      disabled={serverBusy}
+                      onClick={() => {
+                        if (!serverUrl.trim()) {
+                          setError(t.serverNeed);
+                          return;
+                        }
+                        setServerBusy(true);
+                        setServerMsg("");
+                        setError("");
+                        void fetch("/api/servidor/modelos", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ servidorUrl: serverUrl.trim(), servidorClave: serverKey.trim(), servidorTipo: serverKind }),
+                        })
+                          .then(async (response) => {
+                            const data = (await response.json().catch(() => ({}))) as { detail?: string; modelos?: unknown };
+                            if (!response.ok) throw new Error(String(data.detail || t.checkFail));
+                            const list = Array.isArray(data.modelos) ? data.modelos.filter((item): item is string => typeof item === "string" && Boolean(item)) : [];
+                            setServerModels(list);
+                            setServerMsg(fill(t.serverFound, { n: String(list.length) }));
+                            if (list.length && !list.includes(serverModel)) setServerModel(list[0]);
+                          })
+                          .catch((exc) => setError(exc instanceof Error ? exc.message : t.checkFail))
+                          .finally(() => setServerBusy(false));
+                      }}
+                    >
+                      {serverBusy ? t.serverDetecting : t.serverDetect}
+                    </button>
+                    {serverMsg ? <p className="setup-ok">{serverMsg}</p> : null}
+                    <label>
+                      <span>{t.serverName}</span>
+                      <input
+                        type="text"
+                        value={serverName}
+                        maxLength={60}
+                        autoComplete="off"
+                        onChange={(event) => setServerName(event.target.value)}
+                      />
+                    </label>
+                    {keysOk ? <p className="setup-ok">{keysMsg || t.keysOk}</p> : null}
+                  </div>
+                ) : (
                 <div className="setup-keys">
                   <label>
-                    <span>{activa === "openai" ? t.keyOpenai : t.keyGemini}</span>
+                    <span>{activa === "openai" ? t.keyOpenai : activa === "anthropic" ? t.keyAnthropic : t.keyGemini}</span>
                     <input
                       type={showKeys ? "text" : "password"}
-                      value={activa === "openai" ? openai : gemini}
+                      value={activa === "openai" ? openai : activa === "anthropic" ? anthropic : gemini}
                       autoComplete="off"
                       onChange={(event) => {
                         if (activa === "openai") setOpenai(event.target.value);
+                        else if (activa === "anthropic") setAnthropic(event.target.value);
                         else setGemini(event.target.value);
                         setKeysOk(false);
                       }}
@@ -1434,6 +1723,15 @@ export function Setup({ onDone }: { onDone: () => void }) {
                     {showKeys ? t.hide : t.show}
                   </button>
                   {keysOk ? <p className="setup-ok">{keysMsg || t.keysOk}</p> : null}
+                  {activa === "anthropic" ? (
+                    <SetupSelect
+                      id="setup-anthropic-model"
+                      label={t.chatModel}
+                      value={anthropicModel}
+                      options={anthropicModels}
+                      onChange={setAnthropicModel}
+                    />
+                  ) : null}
                   {activa === "openai" ? (
                     <>
                       <SetupSelect
@@ -1453,6 +1751,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
                     </>
                   ) : null}
                 </div>
+                )}
               </>
             ) : null}
 
@@ -1462,7 +1761,19 @@ export function Setup({ onDone }: { onDone: () => void }) {
                 <p className="setup-note">{t.localNote}</p>
                 <div className="setup-models">
                   <p className="setup-model-label">{t.localText}</p>
-                  {models.map((row) => (
+                  {models.length > 6 ? (
+                    <SetupSelect
+                      id="setup-local-size"
+                      label={t.catSize}
+                      value={sizeFilter}
+                      options={sizeOptions(lang)}
+                      onChange={(next) => setSizeFilter(next as SizeBucket)}
+                    />
+                  ) : null}
+                  <div className="model-scroll setup-models">
+                  {models
+                    .filter((row) => !sizeFilter || models.length <= 6 || row.elegido || row.estado === "descargando" || sizeBucket(row.bytes) === sizeFilter)
+                    .map((row) => (
                     <article key={row.id} className={`setup-model${row.elegido ? " on" : ""}`}>
                       <div className="setup-model-head">
                         <strong>{row.nombre}</strong>
@@ -1515,7 +1826,19 @@ export function Setup({ onDone }: { onDone: () => void }) {
                       {row.detalle === "fail" ? <p className="setup-warn">{t.localFail}</p> : null}
                     </article>
                   ))}
+                  </div>
                   <p className="setup-model-label">{t.localVoice}</p>
+                  {voice.catalogo.length ? (
+                    <LocalCatalog
+                      kind="voz"
+                      variant="setup"
+                      lang={lang}
+                      piece={voice}
+                      name={name}
+                      act={(action, id) => pieceAction("voz", action, id)}
+                      select={(props) => <SetupSelect {...props} />}
+                    />
+                  ) : (
                   <article className={`setup-model${voice.instalado ? " on" : ""}`}>
                     <div className="setup-model-head">
                       <strong>Supertonic 3</strong>
@@ -1548,7 +1871,19 @@ export function Setup({ onDone }: { onDone: () => void }) {
                       </>
                     ) : null}
                   </article>
+                  )}
                   <p className="setup-model-label">{t.localEar}</p>
+                  {ear.catalogo.length ? (
+                    <LocalCatalog
+                      kind="oido"
+                      variant="setup"
+                      lang={lang}
+                      piece={ear}
+                      name={name}
+                      act={(action, id) => pieceAction("oido", action, id)}
+                      select={(props) => <SetupSelect {...props} />}
+                    />
+                  ) : (
                   <article className={`setup-model${ear.instalado ? " on" : ""}`}>
                     <div className="setup-model-head">
                       <strong>Qwen3 ASR</strong>
@@ -1581,6 +1916,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
                       </>
                     ) : null}
                   </article>
+                  )}
                   <p className="setup-note tight">{t.localNeed}</p>
                 </div>
               </>

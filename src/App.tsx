@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ACTIVITIES, Dust, Mascot, type Mood, type Play, type Pose, type SpeechMouth } from "./Mascot";
-import { STR, asLang, callModelLabel, chatLabel, fill, toneLabel, type Lang } from "./i18n";
+import { STR, applyOs, asLang, callModelLabel, chatLabel, fill, shellName, toneLabel, type Lang } from "./i18n";
+import { LocalCatalog, asPiece, emptyPiece, sizeBucket, sizeOptions, type CatalogAction, type LocalPiece, type SizeBucket } from "./LocalCatalog";
 import { readSse } from "./sse";
 import { MASCOTS, asMascot, nameOf, type MascotId } from "./mascots";
 import { playChime } from "./voice";
@@ -362,7 +363,8 @@ function PrettySelect({
   );
 }
 
-type IntelProvider = "gemini" | "openai" | "local" | "ninguna";
+type IntelProvider = "gemini" | "openai" | "anthropic" | "servidor" | "local" | "ninguna";
+type IntelTab = Exclude<IntelProvider, "ninguna">;
 
 type LocalModelRow = {
   id: string;
@@ -377,14 +379,7 @@ type LocalModelRow = {
   elegido: boolean;
 };
 
-type EarState = {
-  estado: string;
-  instalado: boolean;
-  bytes: number;
-  recibidos: number;
-  porcentaje: number;
-  orden: string;
-};
+type EarState = LocalPiece;
 
 type EngineStep = { id: string; estado: string; porcentaje: number };
 
@@ -412,15 +407,8 @@ function engineStepLabel(
   return labels[id] || id;
 }
 
-function asEar(data: Partial<EarState>): EarState {
-  return {
-    estado: String(data.estado || "idle"),
-    instalado: Boolean(data.instalado),
-    bytes: Number(data.bytes || 0),
-    recibidos: Number(data.recibidos || 0),
-    porcentaje: Number(data.porcentaje || 0),
-    orden: String(data.orden || ""),
-  };
+function asEar(data: Partial<EarState> | Record<string, unknown>): EarState {
+  return asPiece(data as Record<string, unknown>);
 }
 
 type LocalNeeds = {
@@ -452,7 +440,7 @@ type BotAdvice = {
 };
 
 function asProvider(value: string | undefined): IntelProvider {
-  if (value === "openai" || value === "local" || value === "ninguna") return value;
+  if (value === "openai" || value === "anthropic" || value === "servidor" || value === "local" || value === "ninguna") return value;
   return "gemini";
 }
 
@@ -463,9 +451,9 @@ function modelSize(bytes: number) {
   return "0 MB";
 }
 
-function ModelBadge({ provider, name }: { provider: IntelProvider; name: string }) {
+function ModelBadge({ provider, name, brandName }: { provider: IntelProvider; name: string; brandName?: string }) {
   if (provider === "ninguna") return null;
-  const brand = provider === "openai" ? "ChatGPT" : provider === "local" ? "Local" : "Gemini";
+  const brand = brandName || (provider === "openai" ? "ChatGPT" : provider === "anthropic" ? "Claude" : provider === "servidor" ? "Servidor" : provider === "local" ? "Local" : "Gemini");
   return (
     <div className={`model-badge ${provider}`} title={`${brand} · ${name}`}>
       <span className="model-mark" aria-hidden="true" />
@@ -544,7 +532,32 @@ export function App() {
   const [geminiKey, setGeminiKey] = useState("");
   const [openaiKey, setOpenaiKey] = useState("");
   const [provider, setProvider] = useState<IntelProvider>("gemini");
-  const [intelTab, setIntelTab] = useState<"gemini" | "openai" | "local">("gemini");
+  const [intelTab, setIntelTab] = useState<IntelTab>("gemini");
+  const [anthropicKey, setAnthropicKey] = useState("");
+  const [showAnthropic, setShowAnthropic] = useState(false);
+  const [anthropicModel, setAnthropicModel] = useState("claude-opus-5-5");
+  const [anthropicModels, setAnthropicModels] = useState<ModelChoice[]>([
+    { id: "claude-opus-5-5", nombre: "Claude Opus 5.5" },
+    { id: "claude-sonnet-5-5", nombre: "Claude Sonnet 5.5" },
+    { id: "claude-haiku-5-5", nombre: "Claude Haiku 5.5" },
+    { id: "claude-fable-5-2", nombre: "Claude Fable 5.2" },
+  ]);
+  const [serverUrl, setServerUrl] = useState("");
+  const [serverKey, setServerKey] = useState("");
+  const [showServerKey, setShowServerKey] = useState(false);
+  const [serverModel, setServerModel] = useState("");
+  const [serverKind, setServerKind] = useState("openai");
+  const [serverName, setServerName] = useState("");
+  const [serverKinds, setServerKinds] = useState<ModelChoice[]>([
+    { id: "openai", nombre: "Compatible con OpenAI" },
+    { id: "ollama", nombre: "Ollama" },
+    { id: "anthropic", nombre: "Compatible con Anthropic" },
+  ]);
+  const [serverModels, setServerModels] = useState<string[]>([]);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverMsg, setServerMsg] = useState("");
+  const [serverMsgError, setServerMsgError] = useState(false);
+  const [sizeFilter, setSizeFilter] = useState<SizeBucket>("");
   const [intelBusy, setIntelBusy] = useState(false);
   const [intelMsg, setIntelMsg] = useState("");
   const [intelError, setIntelError] = useState(false);
@@ -566,9 +579,9 @@ export function App() {
   const [localModels, setLocalModels] = useState<LocalModelRow[]>([
     { id: "qwen3.5:4b", nombre: "Qwen3.5 4B", bytes: 2_740_937_888, recibidos: 0, instalado: false, estado: "idle", porcentaje: 0, detalle: "", orden: "", elegido: false },
   ]);
-  const [voice, setVoice] = useState<EarState>({ estado: "idle", instalado: false, bytes: 398_944_996, recibidos: 0, porcentaje: 0, orden: "" });
+  const [voice, setVoice] = useState<EarState>(emptyPiece(398_944_996));
   const [voiceMsg, setVoiceMsg] = useState("");
-  const [ear, setEar] = useState<EarState>({ estado: "idle", instalado: false, bytes: 1_019_141_728, recibidos: 0, porcentaje: 0, orden: "" });
+  const [ear, setEar] = useState<EarState>(emptyPiece(1_019_141_728));
   const [earMsg, setEarMsg] = useState("");
   const [localNeeds, setLocalNeeds] = useState<LocalNeeds | null>(null);
   const [showGemini, setShowGemini] = useState(false);
@@ -623,6 +636,20 @@ export function App() {
   const voiceOpenaiRef = useRef("marin");
   const hearingRef = useRef("small");
   const keySave = useRef(Promise.resolve());
+  const anthropicRef = useRef("");
+  const anthropicModelRef = useRef("claude-opus-5-5");
+  const serverUrlRef = useRef("");
+  const serverKeyRef = useRef("");
+  const serverModelRef = useRef("");
+  const serverKindRef = useRef("openai");
+  const serverNameRef = useRef("");
+  anthropicRef.current = anthropicKey;
+  anthropicModelRef.current = anthropicModel;
+  serverUrlRef.current = serverUrl;
+  serverKeyRef.current = serverKey;
+  serverModelRef.current = serverModel;
+  serverKindRef.current = serverKind;
+  serverNameRef.current = serverName;
   geminiRef.current = geminiKey;
   openaiRef.current = openaiKey;
   providerRef.current = provider;
@@ -821,7 +848,10 @@ export function App() {
       .then((data: { version?: string; sistema?: OsInfo }) => {
         if (cancel) return;
         if (data.version) setAppVersion(data.version);
-        if (data.sistema && typeof data.sistema === "object") setOsInfo(data.sistema);
+        if (data.sistema && typeof data.sistema === "object") {
+          applyOs(data.sistema.id);
+          setOsInfo(data.sistema);
+        }
       })
       .catch(() => undefined);
     fetch("/api/identidad")
@@ -864,9 +894,19 @@ export function App() {
         oido?: string;
         modeloLlamada?: string;
         modeloLlamadaOpenai?: string;
-        opciones?: { gemini?: unknown; openai?: unknown; voces?: unknown; vocesGemini?: unknown; vocesOpenai?: unknown; oido?: unknown; llamada?: unknown; llamadaOpenai?: unknown };
+        anthropic?: string;
+        modeloAnthropic?: string;
+        servidorUrl?: string;
+        servidorClave?: string;
+        servidorModelo?: string;
+        servidorTipo?: string;
+        servidorNombre?: string;
+        opciones?: { gemini?: unknown; openai?: unknown; anthropic?: unknown; servidorTipos?: unknown; voces?: unknown; vocesGemini?: unknown; vocesOpenai?: unknown; oido?: unknown; llamada?: unknown; llamadaOpenai?: unknown };
       }) => {
         if (cancel) return;
+        takeCloudKeys(data);
+        setAnthropicModels((current) => modelList(data.opciones?.anthropic, current));
+        setServerKinds((current) => modelList(data.opciones?.servidorTipos, current));
         const gemini = data.gemini || "";
         const openai = data.openai || "";
         const activa = asProvider(data.activa);
@@ -2358,7 +2398,9 @@ export function App() {
     const hasCallKey =
       active === "local" ||
       (active === "openai" && openaiRef.current.trim()) ||
-      (active === "gemini" && geminiRef.current.trim());
+      (active === "gemini" && geminiRef.current.trim()) ||
+      (active === "anthropic" && anthropicRef.current.trim()) ||
+      (active === "servidor" && serverUrlRef.current.trim());
     if (!hasCallKey) {
       callRef.current = false;
       setChatOpen(true);
@@ -2639,6 +2681,82 @@ export function App() {
     return `${STR[lang].attachedIntro}\n${list}\n\n${ask}`;
   }
 
+  function takeCloudKeys(data: {
+    anthropic?: string;
+    modeloAnthropic?: string;
+    servidorUrl?: string;
+    servidorClave?: string;
+    servidorModelo?: string;
+    servidorTipo?: string;
+    servidorNombre?: string;
+  }) {
+    if (typeof data.anthropic === "string") {
+      anthropicRef.current = data.anthropic;
+      setAnthropicKey(data.anthropic);
+    }
+    if (data.modeloAnthropic) {
+      anthropicModelRef.current = data.modeloAnthropic;
+      setAnthropicModel(data.modeloAnthropic);
+    }
+    if (typeof data.servidorUrl === "string") {
+      serverUrlRef.current = data.servidorUrl;
+      setServerUrl(data.servidorUrl);
+    }
+    if (typeof data.servidorClave === "string") {
+      serverKeyRef.current = data.servidorClave;
+      setServerKey(data.servidorClave);
+    }
+    if (typeof data.servidorModelo === "string") {
+      serverModelRef.current = data.servidorModelo;
+      setServerModel(data.servidorModelo);
+    }
+    if (data.servidorTipo) {
+      serverKindRef.current = data.servidorTipo;
+      setServerKind(data.servidorTipo);
+    }
+    if (typeof data.servidorNombre === "string") {
+      serverNameRef.current = data.servidorNombre;
+      setServerName(data.servidorNombre);
+    }
+  }
+
+  async function detectServerModels() {
+    if (serverBusy) return;
+    if (!serverUrlRef.current.trim()) {
+      setServerMsgError(true);
+      setServerMsg(t.intelNeedServer);
+      return;
+    }
+    setServerBusy(true);
+    setServerMsgError(false);
+    setServerMsg(t.serverDetecting);
+    try {
+      const response = await fetch("/api/servidor/modelos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          servidorUrl: serverUrlRef.current,
+          servidorClave: serverKeyRef.current,
+          servidorTipo: serverKindRef.current,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { detail?: string; modelos?: unknown };
+      if (!response.ok) throw new Error(String(data.detail || t.intelCheckFail));
+      const list = Array.isArray(data.modelos) ? data.modelos.filter((item): item is string => typeof item === "string" && Boolean(item)) : [];
+      setServerModels(list);
+      setServerMsg(fill(t.serverFound, { n: String(list.length) }));
+      if (list.length && !list.includes(serverModelRef.current)) {
+        setServerModel(list[0]);
+        saveKeys({ servidorModelo: list[0] });
+      }
+    } catch (exc) {
+      setServerMsgError(true);
+      setServerMsg(exc instanceof Error ? exc.message : t.intelCheckFail);
+    } finally {
+      setServerBusy(false);
+    }
+  }
+
   function saveKeys(next: {
     gemini?: string;
     openai?: string;
@@ -2652,7 +2770,21 @@ export function App() {
     oido?: string;
     modeloLlamada?: string;
     modeloLlamadaOpenai?: string;
+    anthropic?: string;
+    modeloAnthropic?: string;
+    servidorUrl?: string;
+    servidorClave?: string;
+    servidorModelo?: string;
+    servidorTipo?: string;
+    servidorNombre?: string;
   }) {
+    if (next.anthropic !== undefined) anthropicRef.current = next.anthropic;
+    if (next.modeloAnthropic !== undefined) anthropicModelRef.current = next.modeloAnthropic;
+    if (next.servidorUrl !== undefined) serverUrlRef.current = next.servidorUrl;
+    if (next.servidorClave !== undefined) serverKeyRef.current = next.servidorClave;
+    if (next.servidorModelo !== undefined) serverModelRef.current = next.servidorModelo;
+    if (next.servidorTipo !== undefined) serverKindRef.current = next.servidorTipo;
+    if (next.servidorNombre !== undefined) serverNameRef.current = next.servidorNombre;
     if (next.modeloLlamada !== undefined) callModelRef.current = next.modeloLlamada;
     if (next.modeloLlamadaOpenai !== undefined) openaiCallModelRef.current = next.modeloLlamadaOpenai;
     if (next.gemini !== undefined) geminiRef.current = next.gemini;
@@ -2678,6 +2810,13 @@ export function App() {
       oido: hearingRef.current,
       modeloLlamada: callModelRef.current,
       modeloLlamadaOpenai: openaiCallModelRef.current,
+      anthropic: anthropicRef.current,
+      modeloAnthropic: anthropicModelRef.current,
+      servidorUrl: serverUrlRef.current,
+      servidorClave: serverKeyRef.current,
+      servidorModelo: serverModelRef.current,
+      servidorTipo: serverKindRef.current,
+      servidorNombre: serverNameRef.current,
     };
     keySave.current = keySave.current
       .catch(() => undefined)
@@ -2699,7 +2838,23 @@ export function App() {
           oido?: string;
           modeloLlamada?: string;
           modeloLlamadaOpenai?: string;
+          modeloAnthropic?: string;
+          servidorUrl?: string;
+          servidorModelo?: string;
+          servidorTipo?: string;
         };
+        if (data.modeloAnthropic) {
+          anthropicModelRef.current = data.modeloAnthropic;
+          setAnthropicModel(data.modeloAnthropic);
+        }
+        if (typeof data.servidorModelo === "string") {
+          serverModelRef.current = data.servidorModelo;
+          setServerModel(data.servidorModelo);
+        }
+        if (data.servidorTipo) {
+          serverKindRef.current = data.servidorTipo;
+          setServerKind(data.servidorTipo);
+        }
         if (data.modeloLlamada) {
           callModelRef.current = data.modeloLlamada;
           setCallModel(data.modeloLlamada);
@@ -2708,9 +2863,10 @@ export function App() {
           openaiCallModelRef.current = data.modeloLlamadaOpenai;
           setOpenaiCallModel(data.modeloLlamadaOpenai);
         }
-        if (data.activa === "gemini" || data.activa === "openai" || data.activa === "local" || data.activa === "ninguna") {
-          providerRef.current = data.activa;
-          setProvider(data.activa);
+        if (data.activa) {
+          const activa = asProvider(data.activa);
+          providerRef.current = activa;
+          setProvider(activa);
         }
         if (data.modeloGemini) {
           geminiModelRef.current = data.modeloGemini;
@@ -2751,9 +2907,10 @@ export function App() {
   ];
   const sensText = { baja: t.sensLow, media: t.sensMed, alta: t.sensHigh };
   const tagline: Partial<Record<MascotId, string>> = { luna: t.tagLuna, dino: t.tagDino, panter: t.tagPanter, atlas: t.tagAtlas };
-  const modelChoices = provider === "openai" ? openaiModels : geminiModels;
-  const modelId = provider === "openai" ? openaiModel : geminiModel;
+  const modelChoices = provider === "openai" ? openaiModels : provider === "anthropic" ? anthropicModels : geminiModels;
+  const modelId = provider === "openai" ? openaiModel : provider === "anthropic" ? anthropicModel : provider === "servidor" ? serverModel : geminiModel;
   const modelName = modelChoices.find((item) => item.id === modelId)?.nombre || modelId;
+  const badgeBrand = provider === "servidor" ? serverName.trim() || t.serverBrand : provider === "anthropic" ? t.anthropicBrand : undefined;
   const callModelsLocalized = callModels.map((item) => ({
     ...item,
     nombre: callModelLabel(lang, item.id, item.nombre),
@@ -2874,6 +3031,8 @@ export function App() {
     const known: Record<string, string> = {
       "falta-gemini": t.intelNeedGemini,
       "falta-openai": t.intelNeedOpenai,
+      "falta-anthropic": t.intelNeedAnthropic,
+      "falta-servidor": t.intelNeedServer,
       "falta-modelo": t.intelNeedModel,
       "modelo-descargando": t.intelModelBusy,
       "borrar-fail": t.localDeleteFail,
@@ -2900,7 +3059,7 @@ export function App() {
     return false;
   }
 
-  async function activateIntel(value: "gemini" | "openai" | "local") {
+  async function activateIntel(value: IntelTab) {
     if (intelBusy) return;
     if (provider === value) return;
     if (value === "local") {
@@ -2917,6 +3076,16 @@ export function App() {
       setIntelMsg(t.intelNeedOpenai);
       return;
     }
+    if (value === "anthropic" && !anthropicRef.current.trim()) {
+      setIntelError(true);
+      setIntelMsg(t.intelNeedAnthropic);
+      return;
+    }
+    if (value === "servidor" && !serverUrlRef.current.trim()) {
+      setIntelError(true);
+      setIntelMsg(t.intelNeedServer);
+      return;
+    }
     setIntelBusy(true);
     setIntelError(false);
     setIntelMsg(t.intelChecking);
@@ -2930,6 +3099,13 @@ export function App() {
           openai: openaiRef.current,
           modeloOpenai: openaiModelRef.current,
           modeloLlamadaOpenai: openaiCallModelRef.current,
+          anthropic: anthropicRef.current,
+          modeloAnthropic: anthropicModelRef.current,
+          servidorUrl: serverUrlRef.current,
+          servidorClave: serverKeyRef.current,
+          servidorModelo: serverModelRef.current,
+          servidorTipo: serverKindRef.current,
+          servidorNombre: serverNameRef.current,
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { detail?: string; activa?: string; mascota?: string };
@@ -2939,7 +3115,7 @@ export function App() {
         return;
       }
       if (!response.ok) throw new Error(intelFailText(String(data.detail || "")));
-      const chosen = data.activa === "openai" || data.activa === "local" || data.activa === "gemini" ? data.activa : value;
+      const chosen = data.activa && data.activa !== "ninguna" ? asProvider(data.activa) : value;
       providerRef.current = chosen;
       setProvider(chosen);
       setKeysReady(true);
@@ -3068,11 +3244,13 @@ export function App() {
     }
   }
 
-  async function voiceAction(action: "descargar" | "cancelar" | "borrar") {
+  async function voiceAction(action: CatalogAction, id = "") {
     setVoiceMsg("");
-    if (action === "descargar") setVoice((prev) => ({ ...prev, estado: "descargando" }));
+    if (action === "descargar") setVoice((prev) => ({ ...prev, estado: "descargando", id: id || prev.id, porcentaje: 0, recibidos: 0 }));
     try {
-      const response = await fetch(`/api/local/voz/${action}`, { method: "POST" });
+      const response = await fetch(`/api/local/voz/${action}`, id
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }
+        : { method: "POST" });
       const data = (await response.json().catch(() => ({}))) as Partial<EarState> & { detail?: string; activa?: string };
       if (data.activa === "ninguna") {
         providerRef.current = "ninguna";
@@ -3090,11 +3268,13 @@ export function App() {
     }
   }
 
-  async function earAction(action: "descargar" | "cancelar" | "borrar") {
+  async function earAction(action: CatalogAction, id = "") {
     setEarMsg("");
-    if (action === "descargar") setEar((prev) => ({ ...prev, estado: "descargando" }));
+    if (action === "descargar") setEar((prev) => ({ ...prev, estado: "descargando", id: id || prev.id, porcentaje: 0, recibidos: 0 }));
     try {
-      const response = await fetch(`/api/local/oido/${action}`, { method: "POST" });
+      const response = await fetch(`/api/local/oido/${action}`, id
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }
+        : { method: "POST" });
       const data = (await response.json().catch(() => ({}))) as Partial<EarState> & { detail?: string; activa?: string };
       if (data.activa === "ninguna") {
         providerRef.current = "ninguna";
@@ -3282,9 +3462,10 @@ export function App() {
             .catch(() => setPrefsReady(true));
           void fetch("/api/claves")
             .then((response) => response.json())
-            .then((data: { gemini?: string; openai?: string; activa?: string; lista?: boolean }) => {
+            .then((data: { gemini?: string; openai?: string; activa?: string; lista?: boolean; anthropic?: string; modeloAnthropic?: string; servidorUrl?: string; servidorClave?: string; servidorModelo?: string; servidorTipo?: string; servidorNombre?: string }) => {
               setGeminiKey(data.gemini || "");
               setOpenaiKey(data.openai || "");
+              takeCloudKeys(data);
               const activa = asProvider(data.activa);
               setProvider(activa);
               if (activa !== "ninguna") setIntelTab(activa);
@@ -3660,13 +3841,14 @@ export function App() {
             <div className="settings">
               {(() => {
                 const isMac = osInfo?.id ? osInfo.id === "mac" : /Mac/i.test(navigator.platform || navigator.userAgent);
-                const name = osInfo?.nombre || (isMac ? "macOS" : "Windows");
+                const isLinux = osInfo?.id === "linux";
+                const name = osInfo?.nombre || (isMac ? "macOS" : isLinux ? "Linux" : "Windows");
                 const details = [osInfo?.version, osInfo?.compilacion ? fill(t.osBuild, { b: osInfo.compilacion }) : "", osInfo?.bits ? fill(t.osBits, { b: osInfo.bits }) : ""].filter(Boolean);
                 return (
                   <div className="settings-id">
                     <div className="settings-id-glow" aria-hidden="true" />
-                    <span className={`settings-id-logo ${isMac ? "mac" : "win"}`} aria-hidden="true">
-                      {isMac ? <AppleIcon /> : <WindowsIcon />}
+                    <span className={`settings-id-logo ${isMac ? "mac" : isLinux ? "linux" : "win"}`} aria-hidden="true">
+                      {isMac ? <AppleIcon /> : isLinux ? <LinuxIcon /> : <WindowsIcon />}
                     </span>
                     <div className="settings-id-body">
                       <div className="settings-id-line">
@@ -4014,10 +4196,12 @@ export function App() {
               {settingsTab === "intelligence" ? (
                 <>
               <p className="settings-section">{t.providerSection}</p>
-              <div className="segmented" role="tablist" aria-label={t.providerSection}>
+              <div className="segmented five" role="tablist" aria-label={t.providerSection}>
                 {([
                   ["gemini", "Gemini"],
                   ["openai", "ChatGPT"],
+                  ["anthropic", t.anthropicBrand],
+                  ["servidor", t.serverTab],
                   ["local", t.localProvider],
                 ] as const).map(([value, label]) => (
                   <button
@@ -4122,12 +4306,156 @@ export function App() {
                   <p className="settings-note">{t.callNote}</p>
                 </div>
               ) : null}
+              {intelTab === "anthropic" ? (
+                <div className={`key-card claude${provider === "anthropic" ? " on" : ""}`}>
+                  <label className="settings-label" htmlFor="anthropic-key">{t.anthropicKey}</label>
+                  <div className="secret-row">
+                    <input
+                      id="anthropic-key"
+                      type={showAnthropic ? "text" : "password"}
+                      value={anthropicKey}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => {
+                        anthropicRef.current = event.target.value;
+                        setAnthropicKey(event.target.value);
+                      }}
+                      onBlur={(event) => saveKeys({ anthropic: event.target.value })}
+                    />
+                    <button type="button" aria-label={showAnthropic ? t.hideKey : t.showKey} onClick={() => setShowAnthropic((value) => !value)}>
+                      {showAnthropic ? <EyeOffIcon /> : <EyeIcon />}
+                    </button>
+                  </div>
+                  <PrettySelect
+                    id="anthropic-model"
+                    label={t.chatModel}
+                    value={anthropicModel}
+                    options={anthropicModels}
+                    onChange={(next) => {
+                      setAnthropicModel(next);
+                      saveKeys({ modeloAnthropic: next });
+                    }}
+                  />
+                </div>
+              ) : null}
+              {intelTab === "servidor" ? (
+                <div className={`key-card servidor${provider === "servidor" ? " on" : ""}`}>
+                  <p className="settings-note">{t.serverNote}</p>
+                  <label className="settings-label" htmlFor="server-url">{t.serverUrl}</label>
+                  <div className="secret-row">
+                    <input
+                      id="server-url"
+                      type="text"
+                      value={serverUrl}
+                      placeholder={t.serverUrlHint}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => {
+                        serverUrlRef.current = event.target.value;
+                        setServerUrl(event.target.value);
+                        setServerModels([]);
+                      }}
+                      onBlur={(event) => saveKeys({ servidorUrl: event.target.value.trim() })}
+                    />
+                  </div>
+                  <PrettySelect
+                    id="server-kind"
+                    label={t.serverKind}
+                    value={serverKind}
+                    options={serverKinds}
+                    onChange={(next) => {
+                      setServerKind(next);
+                      setServerModels([]);
+                      saveKeys({ servidorTipo: next });
+                    }}
+                  />
+                  <label className="settings-label" htmlFor="server-key">{t.serverKey}</label>
+                  <div className="secret-row">
+                    <input
+                      id="server-key"
+                      type={showServerKey ? "text" : "password"}
+                      value={serverKey}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => {
+                        serverKeyRef.current = event.target.value;
+                        setServerKey(event.target.value);
+                      }}
+                      onBlur={(event) => saveKeys({ servidorClave: event.target.value })}
+                    />
+                    <button type="button" aria-label={showServerKey ? t.hideKey : t.showKey} onClick={() => setShowServerKey((value) => !value)}>
+                      {showServerKey ? <EyeOffIcon /> : <EyeIcon />}
+                    </button>
+                  </div>
+                  {serverModels.length ? (
+                    <PrettySelect
+                      id="server-model"
+                      label={t.serverModel}
+                      value={serverModel}
+                      options={(serverModels.includes(serverModel) || !serverModel ? serverModels : [serverModel, ...serverModels]).map((item) => ({ id: item, nombre: item }))}
+                      onChange={(next) => {
+                        setServerModel(next);
+                        saveKeys({ servidorModelo: next });
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <label className="settings-label" htmlFor="server-model">{t.serverModel}</label>
+                      <div className="secret-row">
+                        <input
+                          id="server-model"
+                          type="text"
+                          value={serverModel}
+                          placeholder={t.serverModelHint}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onChange={(event) => {
+                            serverModelRef.current = event.target.value;
+                            setServerModel(event.target.value);
+                          }}
+                          onBlur={(event) => saveKeys({ servidorModelo: event.target.value.trim() })}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <button type="button" className="upd-btn ghost" disabled={serverBusy} onClick={() => void detectServerModels()}>
+                    {serverBusy ? t.serverDetecting : t.serverDetect}
+                  </button>
+                  {serverMsg ? <p className={`settings-note${serverMsgError ? " error" : ""}`}>{serverMsg}</p> : null}
+                  <label className="settings-label" htmlFor="server-name">{t.serverName}</label>
+                  <div className="secret-row">
+                    <input
+                      id="server-name"
+                      type="text"
+                      value={serverName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={60}
+                      onChange={(event) => {
+                        serverNameRef.current = event.target.value;
+                        setServerName(event.target.value);
+                      }}
+                      onBlur={(event) => saveKeys({ servidorNombre: event.target.value.trim() })}
+                    />
+                  </div>
+                </div>
+              ) : null}
               {intelTab === "local" ? (
                 <div className={`key-card local${provider === "local" ? " on" : ""}`}>
                   <p className="settings-note">{t.localNote}</p>
                   <button type="button" className="upd-btn ghost model-bot" onClick={() => void recommendBotito()}>
                     {t.localBot}
                   </button>
+                  {localModels.length > 6 ? (
+                    <PrettySelect
+                      id="local-size"
+                      label={t.catSize}
+                      value={sizeFilter}
+                      options={sizeOptions(lang).map((item) => ({ id: item.id, nombre: item.label }))}
+                      onChange={(next) => setSizeFilter(next as SizeBucket)}
+                    />
+                  ) : null}
+                  <div className="model-scroll">
                   <table className="model-table">
                     <thead>
                       <tr>
@@ -4137,7 +4465,9 @@ export function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {localModels.map((row) => (
+                      {localModels
+                        .filter((row) => !sizeFilter || localModels.length <= 6 || row.elegido || row.estado === "descargando" || sizeBucket(row.bytes) === sizeFilter)
+                        .map((row) => (
                         <Fragment key={row.id}>
                         <tr>
                           <td>
@@ -4220,12 +4550,26 @@ export function App() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   <div className="ear-card">
                     <div className="ear-head">
                       <strong>{t.speakTitle}</strong>
-                      <span className="model-size">{modelSize(voice.bytes)}</span>
+                      {voice.catalogo.length ? null : <span className="model-size">{modelSize(voice.bytes)}</span>}
                     </div>
-                    <p className="settings-note">{t.speakNote}</p>
+                    <p className="settings-note">{voice.catalogo.length ? t.speakNoteCatalog : t.speakNote}</p>
+                    {voice.catalogo.length ? (
+                      <LocalCatalog
+                        kind="voz"
+                        variant="settings"
+                        lang={lang}
+                        piece={voice}
+                        name={name}
+                        act={(action, id) => voiceAction(action, id)}
+                        select={({ id, label, value, options, onChange }) => (
+                          <PrettySelect id={id} label={label} value={value} options={options.map((item) => ({ id: item.id, nombre: item.label }))} onChange={onChange} />
+                        )}
+                      />
+                    ) : (
                     <div className="model-actions">
                       {voice.estado === "descargando" ? (
                         <button type="button" className="upd-btn danger" disabled={voice.orden === "cancelar"} onClick={() => void voiceAction("cancelar")}>
@@ -4244,7 +4588,8 @@ export function App() {
                         </button>
                       )}
                     </div>
-                    {voice.estado === "descargando" ? (
+                    )}
+                    {voice.estado === "descargando" && !voice.catalogo.length ? (
                       <>
                         <p className="model-progress-label">
                           {fill(t.localProgress, {
@@ -4258,15 +4603,28 @@ export function App() {
                         </div>
                       </>
                     ) : null}
-                    {voice.estado === "error" ? <p className="settings-note error">{t.speakFail}</p> : null}
+                    {voice.estado === "error" && !voice.catalogo.length ? <p className="settings-note error">{t.speakFail}</p> : null}
                     {voiceMsg ? <p className="settings-note error">{voiceMsg}</p> : null}
                   </div>
                   <div className="ear-card">
                     <div className="ear-head">
                       <strong>{t.earTitle}</strong>
-                      <span className="model-size">{modelSize(ear.bytes)}</span>
+                      {ear.catalogo.length ? null : <span className="model-size">{modelSize(ear.bytes)}</span>}
                     </div>
-                    <p className="settings-note">{t.earNote}</p>
+                    <p className="settings-note">{ear.catalogo.length ? t.earNoteCatalog : t.earNote}</p>
+                    {ear.catalogo.length ? (
+                      <LocalCatalog
+                        kind="oido"
+                        variant="settings"
+                        lang={lang}
+                        piece={ear}
+                        name={name}
+                        act={(action, id) => earAction(action, id)}
+                        select={({ id, label, value, options, onChange }) => (
+                          <PrettySelect id={id} label={label} value={value} options={options.map((item) => ({ id: item.id, nombre: item.label }))} onChange={onChange} />
+                        )}
+                      />
+                    ) : (
                     <div className="model-actions">
                       {ear.estado === "descargando" ? (
                         <button type="button" className="upd-btn danger" disabled={ear.orden === "cancelar"} onClick={() => void earAction("cancelar")}>
@@ -4285,7 +4643,8 @@ export function App() {
                         </button>
                       )}
                     </div>
-                    {ear.estado === "descargando" ? (
+                    )}
+                    {ear.estado === "descargando" && !ear.catalogo.length ? (
                       <>
                         <p className="model-progress-label">
                           {fill(t.localProgress, {
@@ -4299,7 +4658,7 @@ export function App() {
                         </div>
                       </>
                     ) : null}
-                    {ear.estado === "error" ? <p className="settings-note error">{t.earFail}</p> : null}
+                    {ear.estado === "error" && !ear.catalogo.length ? <p className="settings-note error">{t.earFail}</p> : null}
                     {earMsg ? <p className="settings-note error">{earMsg}</p> : null}
                   </div>
                 </div>
@@ -4375,7 +4734,15 @@ export function App() {
               ) : null}
               {(() => {
                 const intelOn = intelTab === "local" ? provider === "local" && ear.instalado && localModels.some((row) => row.elegido && row.instalado) : provider === intelTab;
-                const intelName = intelTab === "openai" ? "ChatGPT" : intelTab === "local" ? t.localProvider : "Gemini";
+                const intelName = intelTab === "openai"
+                  ? "ChatGPT"
+                  : intelTab === "anthropic"
+                    ? t.anthropicBrand
+                    : intelTab === "servidor"
+                      ? serverName.trim() || t.serverTab
+                      : intelTab === "local"
+                        ? t.localProvider
+                        : "Gemini";
                 return (
                   <label className={`intel-pick${intelOn ? " on" : ""}${intelBusy ? " busy" : ""}`}>
                     <input
@@ -4611,8 +4978,9 @@ export function App() {
           {attachNote ? <p className="hint attach-note">{attachNote}</p> : null}
           <div className="hint">
             <ModelBadge
-              provider={onCall && provider !== "local" ? "gemini" : provider}
-              name={provider === "local" ? engine.nombre || t.localName : onCall ? (provider === "openai" ? (openaiCallModels.find((item) => item.id === openaiCallModel)?.nombre || openaiCallModel) : callModelName) : modelName}
+              provider={onCall && (provider === "gemini" || provider === "openai") ? "gemini" : provider}
+              brandName={badgeBrand}
+              name={provider === "local" ? engine.nombre || t.localName : provider === "anthropic" || provider === "servidor" ? modelName : onCall ? (provider === "openai" ? (openaiCallModels.find((item) => item.id === openaiCallModel)?.nombre || openaiCallModel) : callModelName) : modelName}
             />
           </div>
         </form>
@@ -4644,7 +5012,7 @@ function ToolCard({ tool, lang }: { tool: ToolState; lang: Lang }) {
       <header>
         <span className="dot" />
         <div>
-          <strong>{tool.explanation || "PowerShell"}</strong>
+          <strong>{tool.explanation || shellName()}</strong>
           <em>{label}</em>
         </div>
       </header>
@@ -5112,6 +5480,20 @@ function WindowsIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3.5 5.6 10.6 4.6v6.9H3.5ZM11.8 4.4l8.7-1.2v8.3h-8.7ZM3.5 12.6h7.1v6.9l-7.1-1ZM11.8 12.6h8.7v8.2l-8.7-1.2Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function LinuxIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 2.8c-2.2 0-3.6 1.8-3.6 4.3 0 1.3.3 2.2-.6 3.6-1 1.5-2.6 3.4-2.6 6 0 .8.2 1.5.5 2.1-.9.5-1.4 1.1-1.2 1.7.3.9 2 .8 3.4.6 1 .6 2.4.9 4.1.9s3.1-.3 4.1-.9c1.4.2 3.1.3 3.4-.6.2-.6-.3-1.2-1.2-1.7.3-.6.5-1.3.5-2.1 0-2.6-1.6-4.5-2.6-6-.9-1.4-.6-2.3-.6-3.6 0-2.5-1.4-4.3-3.6-4.3Z"
+        fill="currentColor"
+      />
+      <circle cx="10.6" cy="7" r="0.9" fill="#1b1b1b" />
+      <circle cx="13.4" cy="7" r="0.9" fill="#1b1b1b" />
+      <path d="M10.5 9.1c.5.5 1 .7 1.5.7s1-.2 1.5-.7" fill="none" stroke="#f2b33d" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   );
 }

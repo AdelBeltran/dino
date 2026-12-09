@@ -30,6 +30,7 @@ pub fn router() -> Router<AppState> {
 /// Tareas de arranque (reloj de tareas, reanudar descargas, arrancar motor local…).
 pub fn on_startup(state: AppState) {
     config::on_startup(state.clone());
+    chat::on_startup(state.clone());
     tasks::on_startup(state.clone());
     timer::on_startup(state.clone());
     local_llm::on_startup(state.clone());

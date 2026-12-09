@@ -5,6 +5,7 @@ import { MASCOTS, asMascot, nameOf, type MascotId } from "./mascots";
 import { asLang, mascotTagline, osCopy, type Lang } from "./i18n";
 import { LocalCatalog, asPiece, emptyPiece, sizeBucket, sizeOptions, type CatalogAction, type LocalPiece, type SizeBucket } from "./LocalCatalog";
 import { Mascot } from "./Mascot";
+import { ServerFinder } from "./ServerFinder";
 import { termsText } from "./terms";
 
 type Step = "idioma" | "mascota" | "ruta" | "proveedor" | "claves" | "local" | "microfono" | "camara" | "registro" | "terminos" | "bienvenida";
@@ -83,6 +84,7 @@ const COPY = {
     localResume: "Continuar",
     localCancel: "Cancelar",
     localDelete: "Borrar",
+    localFromPc: "Ya está en tu PC · {app}",
     localUse: "Usar este",
     micTitle: "Configura el micrófono",
     micNote: "Lo usamos para llamarte por el nombre y hablar contigo. Si aún no tienes, puedes seguir sin él.",
@@ -205,6 +207,7 @@ const COPY = {
     localResume: "Continue",
     localCancel: "Cancel",
     localDelete: "Delete",
+    localFromPc: "Already on your PC · {app}",
     localUse: "Use this",
     micTitle: "Set up the microphone",
     micNote: "We use it to hear your assistant’s name and talk with you. If you do not have one yet, you can continue without it.",
@@ -327,6 +330,7 @@ const COPY = {
     localResume: "जारी रखें",
     localCancel: "रद्द",
     localDelete: "हटाएँ",
+    localFromPc: "पहले से आपके PC पर · {app}",
     localUse: "इसे चुनें",
     micTitle: "माइक्रोफ़ोन सेट करें",
     micNote: "नाम सुनने और बात करने के लिए। अगर अभी नहीं है, तो बिना माइक भी आगे बढ़ सकते हैं।",
@@ -629,6 +633,8 @@ type LocalRow = {
   orden: string;
   elegido: boolean;
   detalle: string;
+  externo: boolean;
+  origen: string;
 };
 
 type EarRow = LocalPiece;
@@ -660,6 +666,8 @@ function asRows(data: { modelos?: Partial<LocalRow>[] }): LocalRow[] {
     orden: String(item.orden || ""),
     elegido: Boolean(item.elegido),
     detalle: String(item.detalle || ""),
+    externo: Boolean(item.externo),
+    origen: String(item.origen || ""),
   }));
 }
 
@@ -1597,6 +1605,20 @@ export function Setup({ onDone }: { onDone: () => void }) {
                 </div>
                 {activa === "servidor" ? (
                   <div className="setup-keys">
+                    <ServerFinder
+                      lang={lang}
+                      variant="setup"
+                      currentUrl={serverUrl}
+                      onUse={(found) => {
+                        setServerUrl(found.url);
+                        setServerKind(found.tipo);
+                        setServerModels(found.modelos);
+                        if (found.modelos.length && !found.modelos.includes(serverModel)) setServerModel(found.modelos[0]);
+                        if (!serverName.trim()) setServerName(found.nombre);
+                        setServerMsg("");
+                        setError("");
+                      }}
+                    />
                     <label>
                       <span>{t.serverUrl}</span>
                       <input
@@ -1779,6 +1801,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
                         <strong>{row.nombre}</strong>
                         <span>{modelSize(row.bytes)}</span>
                       </div>
+                      {row.externo ? <p className="setup-note tight">{fill(t.localFromPc, { app: row.origen || "PC" })}</p> : null}
                       <div className="setup-model-actions">
                         {row.estado === "descargando" ? (
                           <>
@@ -1801,7 +1824,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
                             >
                               {row.elegido ? t.localReady : t.localUse}
                             </button>
-                            <button type="button" className="setup-mini danger" onClick={() => void postModel("/api/local/borrar", row.id).catch((exc) => setError(String(exc.message || t.localFail)))}>{t.localDelete}</button>
+                            {row.externo ? null : <button type="button" className="setup-mini danger" onClick={() => void postModel("/api/local/borrar", row.id).catch((exc) => setError(String(exc.message || t.localFail)))}>{t.localDelete}</button>}
                           </>
                         ) : (
                           <>

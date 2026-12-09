@@ -7958,3 +7958,67 @@ button { cursor: pointer; }
 .catalog-filters { display: grid; gap: 8px; margin: 8px 0 6px; }
 .catalog-filters:empty { display: none; }
 .catalog-sub { margin: 3px 0 0; font-size: 12px; }
+
+/* Servidores de IA encontrados en el PC (Tu servidor). */
+.server-finder {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(var(--panel-rgb), 0.45);
+}
+.server-finder.setup { border-radius: 22px; padding: 14px 16px; text-align: left; }
+.server-finder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.server-finder-head strong { font-size: 13px; }
+.server-found {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.server-found.on {
+  border-color: rgba(var(--accent-rgb), 0.75);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+.server-found-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.server-found-text strong { font-size: 13px; }
+.server-found-text span {
+  color: var(--faint);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.server-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+  opacity: 0.5;
+}
+.server-dot.live {
+  background: #4ade80;
+  opacity: 1;
+  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5);
+  animation: server-live 2.4s ease-out infinite;
+}
+@keyframes server-live {
+  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-dot.live { animation: none; }
+}

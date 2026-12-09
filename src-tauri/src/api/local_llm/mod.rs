@@ -3,6 +3,7 @@
 //! Port de server.py (LOCAL_MODELS, descargas, calentado, pasos del motor y `/api/local/*`).
 
 pub mod engine;
+pub mod found;
 
 use crate::download::{self, Control, Outcome};
 use crate::error::{ApiError, ApiResult};
@@ -147,7 +148,7 @@ pub const DEFAULT_ID: &str = "qwen3.5:4b";
 
 pub fn model_by_id(id: &str) -> Option<&'static LocalModel> {
     let wanted = id.trim();
-    LOCAL_MODELS.iter().find(|m| m.id == wanted)
+    LOCAL_MODELS.iter().find(|m| m.id == wanted).or_else(|| found::by_id(wanted))
 }
 
 pub fn model_path(model: &LocalModel) -> PathBuf {
@@ -311,14 +312,19 @@ fn model_row(model: &LocalModel, chosen: &str) -> Value {
         "elegido": installed && model.id == chosen,
         "descripcion": model.descripcion,
         "idiomas": model.idiomas,
+        "externo": found::is_external(model),
+        "origen": if found::is_external(model) { found::origin(model) } else { "" },
+        "ruta": if found::is_external(model) { model.archivo } else { "" },
     })
 }
 
 /// `{"modelos": [...], ...campos del primero}` como en Python.
 pub fn local_model_status() -> Value {
     let chosen = chosen_id();
-    let rows: Vec<Value> = LOCAL_MODELS.iter().map(|m| model_row(m, &chosen)).collect();
-    let mut out = match rows.first() {
+    let own: Vec<Value> = LOCAL_MODELS.iter().map(|m| model_row(m, &chosen)).collect();
+    // Los que ya están en el PC (Ollama, LM Studio…) van primero: se usan sin descargar nada.
+    let rows: Vec<Value> = found::list().into_iter().map(|m| model_row(m, &chosen)).chain(own.iter().cloned()).collect();
+    let mut out = match own.first() {
         Some(Value::Object(first)) => first.clone(),
         _ => Map::new(),
     };
@@ -848,6 +854,11 @@ pub fn shutdown() {
     EAR.kill_now();
 }
 
+/// Puerto del llama-server propio (para no confundirlo con un servidor del usuario).
+pub fn engine_port() -> Option<u16> {
+    Some(BRAIN.port()).filter(|p| *p != 0)
+}
+
 /// URL base OpenAI-compatible si el motor ya está listo con el modelo elegido.
 pub fn base_url_if_ready() -> Option<String> {
     let model = chosen_model()?;
@@ -967,6 +978,10 @@ async fn download_model(body: Bytes) -> ApiResult<Json<Value>> {
 
 async fn delete_model(body: Bytes) -> ApiResult<Json<Value>> {
     let model = find(&body)?;
+    // Los modelos de otras apps (Ollama, LM Studio…) no son de Dino: nunca se borran.
+    if found::is_external(model) {
+        return Err(ApiError::bad("externo"));
+    }
     {
         let g = DL.lock();
         if g.estado == "descargando" && g.id == model.id {

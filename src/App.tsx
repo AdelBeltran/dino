@@ -10,6 +10,7 @@ import { playChime } from "./voice";
 import { setNovaLevel } from "./orbe/novaLevel";
 import { Setup } from "./Setup";
 import { PcMismatch } from "./PcMismatch";
+import { ServerFinder } from "./ServerFinder";
 import { termsText } from "./terms";
 import { About } from "./About";
 import { TasksSettings } from "./TasksSettings";
@@ -377,6 +378,9 @@ type LocalModelRow = {
   detalle: string;
   orden: string;
   elegido: boolean;
+  /** Ya estaba en el PC (Ollama, LM Studio…): no se descarga ni se borra desde Dino. */
+  externo?: boolean;
+  origen?: string;
 };
 
 type EarState = LocalPiece;
@@ -2937,6 +2941,8 @@ export function App() {
             detalle: String(item.detalle || ""),
             orden: String(item.orden || ""),
             elegido: Boolean(item.elegido),
+            externo: Boolean(item.externo),
+            origen: String(item.origen || ""),
           })));
         })
         .catch(() => undefined);
@@ -3142,6 +3148,8 @@ export function App() {
       detalle: String(item.detalle || ""),
       orden: String(item.orden || ""),
       elegido: Boolean(item.elegido),
+      externo: Boolean(item.externo),
+      origen: String(item.origen || ""),
     })));
   }
 
@@ -4341,6 +4349,28 @@ export function App() {
               {intelTab === "servidor" ? (
                 <div className={`key-card servidor${provider === "servidor" ? " on" : ""}`}>
                   <p className="settings-note">{t.serverNote}</p>
+                  <ServerFinder
+                    lang={lang}
+                    variant="settings"
+                    currentUrl={serverUrl}
+                    onUse={(found) => {
+                      serverUrlRef.current = found.url;
+                      setServerUrl(found.url);
+                      setServerKind(found.tipo);
+                      setServerModels(found.modelos);
+                      const model = found.modelos.includes(serverModelRef.current) ? serverModelRef.current : found.modelos[0] || serverModelRef.current;
+                      serverModelRef.current = model;
+                      setServerModel(model);
+                      const named = serverNameRef.current.trim() ? {} : { servidorNombre: found.nombre };
+                      if (!serverNameRef.current.trim()) {
+                        serverNameRef.current = found.nombre;
+                        setServerName(found.nombre);
+                      }
+                      setServerMsgError(false);
+                      setServerMsg(fill(t.serverFound, { n: String(found.modelos.length) }));
+                      saveKeys({ servidorUrl: found.url, servidorTipo: found.tipo, servidorModelo: model, ...named });
+                    }}
+                  />
                   <label className="settings-label" htmlFor="server-url">{t.serverUrl}</label>
                   <div className="secret-row">
                     <input
@@ -4487,6 +4517,7 @@ export function App() {
                               <strong>{row.nombre}</strong>
                             )}
                             {recommendedId === row.id ? <span className="model-reco">{t.localRecommended}</span> : null}
+                            {row.externo ? <p className="settings-note catalog-sub">{fill(t.localFromPc, { app: row.origen || "PC" })}</p> : null}
                             {row.detalle === "fail" ? <p className="settings-note error">{t.localFail}</p> : null}
                           </td>
                           <td className="model-size">{modelSize(row.bytes)}</td>
@@ -4510,7 +4541,7 @@ export function App() {
                                     {t.localCancel}
                                   </button>
                                 </>
-                              ) : row.instalado ? (
+                              ) : row.externo ? null : row.instalado ? (
                                 <button type="button" className="upd-btn danger" onClick={() => void deleteLocalModel(row.id)}>
                                   {t.localDelete}
                                 </button>

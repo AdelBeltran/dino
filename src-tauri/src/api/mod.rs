@@ -4,7 +4,8 @@ use crate::state::AppState;
 use axum::Router;
 
 pub mod chat; // /api/chat, /api/parar, /api/adjuntar, /api/chats*, /api/mostrar
-pub mod config; // /api/health, /api/identidad, /api/claves*, /api/inicio*, /api/integridad
+pub mod config;
+pub mod discover; // /api/servidor/detectar, /api/servidor/arrancar // /api/health, /api/identidad, /api/claves*, /api/inicio*, /api/integridad
 pub mod island; // /api/isla-extra, /api/aviso-isla, /api/archivo-isla
 pub mod local_llm; // /api/local/* (modelo de texto local con llama.cpp)
 pub mod meeting; // /api/reunion
@@ -23,6 +24,7 @@ pub fn router() -> Router<AppState> {
         .merge(meeting::router())
         .merge(island::router())
         .merge(local_llm::router())
+        .merge(discover::router())
         .merge(crate::voice::router())
         .merge(realtime::router())
 }
